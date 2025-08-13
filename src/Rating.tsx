@@ -13,14 +13,15 @@ import {
 type HeartItem = {
   id: string;
   active: boolean;
+  startActive: boolean;
 };
 
 const initialData: HeartItem[] = [
-  { id: '1', active: true },
-  { id: '2', active: true },
-  { id: '3', active: true },
-  { id: '4', active: false },
-  { id: '5', active: false },
+  { id: '1', active: true, startActive: true },
+  { id: '2', active: true, startActive: true },
+  { id: '3', active: true, startActive: false },
+  { id: '4', active: false, startActive: false },
+  { id: '5', active: false, startActive: false },
 ];
 const HeartList: React.FC = () => {
   // Animated values for each heart
@@ -39,8 +40,25 @@ const HeartList: React.FC = () => {
   const scaleValues = useRef(hearts.map(() => new Animated.Value(1))).current;
   const translateX = useRef(hearts.map(() => new Animated.Value(0))).current;
   const translateY = useRef(hearts.map(() => new Animated.Value(0))).current;
+  const lastTapTimeRef = useRef(0);
+  const DOUBLE_TAP_DELAY = 300;
 
-  const handlePress1 = (index: number) => {
+  const handleDoubleTap = (index: number) => {
+    setHearts(prev =>
+      prev.map((item, i) =>
+        i === index ? { ...item, active: false, startActive: false } : item,
+      ),
+    );
+  };
+
+  const handlePress = (index: number) => {
+    const now = Date.now();
+    if (now - lastTapTimeRef.current < DOUBLE_TAP_DELAY) {
+      handleDoubleTap(index);
+      lastTapTimeRef.current = 0;
+      return;
+    }
+    lastTapTimeRef.current = now;
     Animated.sequence([
       Animated.parallel([
         Animated.spring(scaleValues[index], {
@@ -66,7 +84,7 @@ const HeartList: React.FC = () => {
           useNativeDriver: true,
         }),
         Animated.timing(thankYouTranslateX[index], {
-          toValue: -80,
+          toValue: -100,
           duration: 200,
           useNativeDriver: true,
         }),
@@ -110,38 +128,52 @@ const HeartList: React.FC = () => {
           useNativeDriver: true,
         }),
       ]),
-    ]).start();
-
+    ]).start(() => {});
     // Toggle active state
     setHearts(prev =>
+      prev.map((item, i) => (i === index ? { ...item, active: true } : item)),
+    );
+  };
+
+  const handleStar = (index: number) => {
+    setHearts(prev =>
       prev.map((item, i) =>
-        i === index ? { ...item, active: !item.active } : item,
+        i === index ? { ...item, startActive: !item.startActive } : item,
       ),
     );
   };
 
   const renderItem: ListRenderItem<HeartItem> = ({ item, index }) => (
     <>
-      <Pressable
-        onPress={() => {
-          handlePress1(index);
-        }}
-      >
+      <Pressable onPress={() => handleStar(index)}>
         <Animated.View
           style={[
-            styles.heartContainer,
             styles.thankyouContainer,
             {
               opacity: thankYouOpacity[index],
-              transform: [
-                { translateX: thankYouTranslateX[index] },
-                { translateY: thankYouTranslateY[index] },
-              ],
+              transform: [{ translateX: thankYouTranslateX[index] }],
             },
           ]}
         >
-          <Text style={styles.thankYouText}>Yay!</Text>
+          <Image
+            source={
+              item.startActive
+                ? require('./Images/Star_active.png')
+                : require('./Images/Star_inactive.png')
+            }
+            style={[
+              styles.client,
+              { tintColor: item.startActive ? '#19b670' : undefined },
+            ]}
+          />
+          <Text style={styles.thankYouText}>Client</Text>
         </Animated.View>
+      </Pressable>
+      <Pressable
+        onPress={() => {
+          handlePress(index);
+        }}
+      >
         <Animated.View
           style={[
             styles.heartContainer,
@@ -165,6 +197,12 @@ const HeartList: React.FC = () => {
           />
         </Animated.View>
       </Pressable>
+      {item.startActive && (
+        <Image
+          source={require('./Images/Star_active.png')}
+          style={styles.star}
+        />
+      )}
     </>
   );
 
@@ -216,13 +254,33 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: '0%',
     left: '20%',
+    borderWidth: 2,
+    width: 60,
+    height: 60,
+    borderRadius: '50%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E0F8E9',
+    borderColor: '#A5E6B5',
+    boxShadow: '0px 8px 4px rgba(0, 0, 0, 0.1)',
   },
   thankYouText: {
-    fontSize: 18,
+    fontSize: 10,
     fontWeight: '600',
-    color: 'green',
   },
   image: {
+    width: 30,
+    height: 30,
+  },
+  star: {
+    width: 20,
+    height: 20,
+    tintColor: '#19b670',
+    position: 'absolute',
+    top: 45,
+    left: 30,
+  },
+  client: {
     width: 30,
     height: 30,
   },
